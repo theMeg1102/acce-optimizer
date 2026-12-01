@@ -363,12 +363,14 @@ export default defineFeaturePlugin({
       ollamaUrl: string,
       storePath: string,
       logProgress: (event: unknown) => void = (event) => api.logger.info(JSON.stringify(event)),
+      initialAssessment = false,
     ): Promise<DiscoveryRefreshResult> => {
       if (activeRefresh) return activeRefresh;
       const operation = refreshModelDiscovery({
         readers: [createOllamaCatalogReader({ baseUrl: ollamaUrl })],
         store: createJsonFileDiscoveryStore(storePath),
-        bootstrapTelemetry: createOllamaTelemetryBootstrap({ baseUrl: ollamaUrl }),
+        bootstrapTelemetry: createOllamaTelemetryBootstrap({ baseUrl: ollamaUrl, ...(initialAssessment ? { timeoutMs: 15000 } : {}) }),
+        ...(initialAssessment ? { telemetryMode: "pending" as const, maxTelemetryProbes: 1 } : {}),
         onProgress(progress) {
           logProgress({ event: "acce.discovery.refresh.progress", ...progress });
         },
@@ -423,7 +425,7 @@ export default defineFeaturePlugin({
             }));
             return;
           }
-          const result = await refreshDiscovery(configuredOllamaUrl(config), storePath);
+          const result = await refreshDiscovery(configuredOllamaUrl(config), storePath, undefined, true);
           api.logger.info(JSON.stringify({
             event: "acce.discovery.startup.completed",
             discovered: result.discovered,
