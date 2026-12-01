@@ -185,3 +185,46 @@ describe("discovery coordinator", () => {
 
 
 });
+
+describe("bounded selective assessment", () => {
+  it("skips captured evidence and measures at most one pending model", async () => {
+    const store = createMemoryDiscoveryStore();
+    const first = await refreshModelDiscovery({
+      readers: [reader], store, now: () => instant,
+      telemetryMode: "pending", maxTelemetryProbes: 1,
+      async bootstrapTelemetry(model) {
+        expect(model.modelId).toBe("model-a");
+        return { capturedAt: instant.toISOString(), measurementId: "first", metrics: { latencyMs: 1 } };
+      },
+    });
+    expect(first.telemetryCaptured).toBe(1);
+    expect(first.telemetryPending).toBe(1);
+    const attempted: string[] = [];
+    const second = await refreshModelDiscovery({
+      readers: [reader], store, now: () => instant,
+      telemetryMode: "pending", maxTelemetryProbes: 1,
+      async bootstrapTelemetry(model) {
+        attempted.push(model.modelId);
+        return { capturedAt: instant.toISOString(), measurementId: "second", metrics: { latencyMs: 2 } };
+      },
+    });
+    expect(attempted).toEqual(["model-b"]);
+    expect(second.telemetryPending).toBe(0);
+    expect(second.snapshot["local/model-a"].telemetry?.measurementId).toBe("first");
+    expect(second.productionEligible).toBe(0);
+  });
+
+  it("supports catalog-only refresh and rejects invalid probe budgets", async () => {
+    const store = createMemoryDiscoveryStore();
+    let attempts = 0;
+    const result = await refreshModelDiscovery({
+      readers: [reader], store, maxTelemetryProbes: 0,
+      async bootstrapTelemetry() { attempts += 1; return undefined; },
+    });
+    expect(attempts).toBe(0);
+    expect(result.telemetryPending).toBe(2);
+    for (const limit of [-1, 1.5, Infinity, NaN]) {
+      await expect(refreshModelDiscovery({ readers: [reader], store, maxTelemetryProbes: limit })).rejects.toThrow(RangeError);
+    }
+  });
+});
