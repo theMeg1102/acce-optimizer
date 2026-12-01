@@ -600,6 +600,7 @@ def make_handler(registry_path: Path, observations_path: Path, bearer_token: str
                 payload = json.loads(raw.decode("utf-8"))
                 if route_path == "/v1/observations":
                     self._send(200, _store_observations(payload, observations_path))
+                    return
                 issued_raw = os.environ.get("ACCE_ISSUED_DECISIONS_PATH", "").strip()
                 issued_path = Path(issued_raw).expanduser().resolve() if issued_raw else registry_path.with_name("acce-issued-decisions.json")
                 if route_path == "/v1/outcomes":
