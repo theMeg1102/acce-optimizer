@@ -545,3 +545,34 @@ def test_runtime_max_output_cap_rejects_routes_that_cannot_meet_task_budget(tmp_
     }])
     assert admitted.snapshot["instances"][0]["route_id"] == "local-text-generation"
     assert admitted.snapshot["instances"][0]["estimated_cloud_cost_usd"] == pytest.approx(0.04296)
+
+
+def test_observation_http_handler_does_not_dispatch_decision(tmp_path: Path, monkeypatch) -> None:
+    from io import BytesIO
+    from acce_optimizer.core import decision_server
+
+    registry_path = tmp_path / "registry.json"
+    observations_path = tmp_path / "observations.json"
+    payload = b'{"snapshot": {}}'
+    responses = []
+    calls = []
+
+    def store_observations(data, path):
+        calls.append((data, path))
+        return {"stored": 0}
+
+    def unexpected_decision(*args, **kwargs):
+        pytest.fail("Observation requests must not invoke the decision engine")
+
+    monkeypatch.setattr(decision_server, "_store_observations", store_observations)
+    monkeypatch.setattr(decision_server, "_decision", unexpected_decision)
+    handler_type = decision_server.make_handler(registry_path, observations_path, None)
+    handler = object.__new__(handler_type)
+    handler.path = "/v1/observations"
+    handler.headers = {"Content-Length": str(len(payload))}
+    handler.rfile = BytesIO(payload)
+    handler._send = lambda status, body: responses.append((status, body))
+    handler.do_POST()
+
+    assert calls == [({"snapshot": {}}, observations_path)]
+    assert responses == [(200, {"stored": 0})]
