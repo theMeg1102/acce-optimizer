@@ -61,8 +61,14 @@ export async function refreshModelDiscovery(params: {
   store: DiscoveryStore;
   now?: () => Date;
   bootstrapTelemetry?: TelemetryBootstrap;
+  telemetryMode?: "pending" | "all";
+  maxTelemetryProbes?: number;
   onProgress?: (event: DiscoveryProgressEvent) => void;
 }): Promise<DiscoveryRefreshResult> {
+  const limit = params.maxTelemetryProbes;
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0)) {
+    throw new RangeError("maxTelemetryProbes must be a nonnegative safe integer");
+  }
   const now = params.now ?? (() => new Date());
   const original = await params.store.load();
   let snapshot: DiscoverySnapshot = { ...original };
@@ -127,7 +133,10 @@ export async function refreshModelDiscovery(params: {
     // Explicit recalibration remeasures every discovered model so current
     // latency evidence can update the adaptive graph. A failed re-probe leaves
     // previously captured evidence intact; it never downgrades it to pending.
-    const telemetryModels = Object.values(snapshot);
+    const candidates = Object.values(snapshot).filter((model) =>
+      params.telemetryMode !== "pending" || model.telemetryStatus === "pending",
+    );
+    const telemetryModels = limit === undefined ? candidates : candidates.slice(0, limit);
     for (const [offset, model] of telemetryModels.entries()) {
       const index = offset + 1;
       const total = telemetryModels.length;
