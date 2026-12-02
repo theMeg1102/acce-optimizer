@@ -417,6 +417,7 @@ export default defineFeaturePlugin({
             enabled: isEnabled(config),
             autoDiscoverOnStartup: config.autoDiscoverOnStartup !== false,
             inventoryRecordCount: Object.keys(existing).length,
+            pendingTelemetryCount: Object.values(existing).filter((model) => model.telemetryStatus === "pending").length,
           })) {
             api.logger.info(JSON.stringify({
               event: "acce.discovery.startup.skipped",
