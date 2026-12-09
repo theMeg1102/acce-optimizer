@@ -146,3 +146,25 @@ For the Aurora OpenClaw 2026.10.5 migration, do not copy generated files directl
 The plugin settings live in the OpenClaw config entry for `plugins.entries.acce-optimizer`; the model inventory is separate at the configured `inventoryPath` (default `~/.openclaw/acce-optimizer-data/inventory.json`). Keep both, along with Doctor captures and backups. Do not run `openclaw update repair`, `openclaw doctor --fix`, or a forced reinstall until the exact migration owner and affected state have been identified.
 
 The development branch intentionally does not claim the installation is repaired merely because CI passes. Before release, the isolated OpenClaw 2026.10.5 environment must confirm clean discovery, successful runtime registration, working Control UI refresh, no repeated plugin diagnostics, and unchanged inventory/settings. Then deploy the same validated artifact and retain a documented rollback copy.
+
+
+## Standalone Python quickstart (non-production example)
+
+The canonical Python decision engine can be tested without OpenClaw, external providers, or changes to Aurora's active services. For an isolated checkout, use a virtual environment rather than installing into the host's system Python:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+acce --self-check
+acce --runtime-contract
+```
+
+Run a first offline decision with the repository's vendor-neutral sample request and registry:
+
+```bash
+acce --run-decision --request examples/request.json --registry examples/registry.json
+acce --run-adaptive-shadow --request examples/request.json --registry examples/registry.json
+```
+
+The example generates a decision plan; ACCE does not execute the selected model. These sample inputs are **not** an authorized production registry. See [the input contract](docs/input-contract.md) for the distinction. This is documentation for an isolated test environment, **not** an instruction to install or deploy on the live Aurora host.

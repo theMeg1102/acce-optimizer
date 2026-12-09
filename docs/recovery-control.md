@@ -1,19 +1,17 @@
 # Recovery control
 
-Status: HALTED; owner intervention required before further development.
+Status: MANUAL RECONCILIATION IN PROGRESS; scheduled automation remains PAUSED. No production changes authorized.
 
-Verified baseline: `432f0b3762a7d6037b4eaf703b80fc0e0775c12c`, [push CI 47254126048](https://github.com/theMeg1102/acce-optimizer/actions/runs/47254126048) success. CI of this record is pending verification.
-
-Consecutive iterations without substantive progress: 3 (two prior recovery iterations reported no new resolutions; current iteration verified unchanged HEAD and ledger). Recording this status does not reset the counter.
+Previously stalled after three iterations; owner supplied the isolated Git ancestry evidence and authorized manual reconciliation and non-force historical branch deletion. This does **not** resume scheduled development or reset a previously reported stagnation count.
 
 | Stage | Status | Acceptance gate |
 |---|---|---|
-| 1. Reconciliation | Blocked | Every exclusive commit and dependency individually resolved in divergence-audit.md, integration evidence and green CI; only then remove resolved remote refs |
+| 1. Reconciliation | In progress | 23 historical commits accounted for, missing Python README quickstart selectively restored, six already-contained branches deleted, final two divergent branches retained pending new HEAD CI and owner web deletion |
 | 2. Selective MVA | Not accepted | Minimal initial assessment, selective execution and regression tests |
 | 3. Continuous Auto-Learning | Not accepted | Incremental telemetry learning with regression tests |
 | 4. Authorization and resources | Not accepted | Authorization enforcement and bounded resource usage tested |
-| 5. Acceptance | Not accepted | Final HEAD green CI and OpenClaw 2026.10.5 compatibility evidence |
+| 5. Acceptance | Not accepted | Final HEAD green CI and isolated OpenClaw 2026.10.5 compatibility evidence |
 
-Evidence: divergence-audit.md contains one resolved commit. Prior iterations reported missing parent SHA metadata; current fetch_commit(main) also omits parents. No remote-ref deletion action is exposed by the available GitHub connector. No branch is authorized for deletion yet.
+Evidence baseline: main `9d0853482bad84eb1600e3c98eb2cf8f5a2a66c5`, [push CI success](https://github.com/theMeg1102/acce-optimizer/actions/runs/48178206330); six historical branches deleted by owner on GitHub, confirmed by read-only branches API. See `docs/divergence-audit.md` for individually resolved historical commits. This corrective commit's CI remains to be checked.
 
-Next action after owner authorization: obtain complete exclusive commit lists and patches through a GitHub-capable interface exposing ancestry and remote ref deletion; resume individual reconciliation, verify CI for this record first. No Aurora access, production installation, OpenClaw upgrade, force push or history rewriting.
+Next action: verify CI of corrective documentation commit; then independently recheck remaining two branch heads and get owner's explicit deletion execution through GitHub web UI. Do not advance to stage 2 or restart the hourly automation without owner authorization. Do not touch Aurora, production Gateway, or OpenClaw 2026.10.5. No force push or history rewriting.
