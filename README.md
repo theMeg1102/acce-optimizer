@@ -4,9 +4,9 @@ Native OpenClaw adapter for ACCE Optimizer. This integration branch targets **Op
 
 ## Discovery behavior
 
-- On the first plugin startup, an enabled plugin automatically discovers the configured Ollama catalog when the private inventory is empty.
+- On startup, an enabled plugin automatically discovers the configured Ollama catalog when the private inventory is empty or contains records with pending telemetry.
 - Initial discovery runs as a background plugin service. Connection or catalog errors are logged and do not block Gateway startup; the next Gateway startup or a manual refresh can retry.
-- If an inventory already exists, startup discovery skips it. Restarting OpenClaw does not automatically recalibrate existing records.
+- Startup assessment is selective: only pending telemetry is eligible, with at most one telemetry probe per startup assessment and a 15-second inference timeout. Existing successful measurements are preserved; a populated inventory without pending telemetry skips startup discovery. The timeout applies to the inference probe, not the entire discovery operation.
 - Set `autoDiscoverOnStartup: false` to disable the first-run behavior.
 - The `ACCE Optimizer` Control UI tab provides a **Recalibrate discovery now** button. It refreshes the configured Ollama catalog and remeasures discovered models so new latency evidence can update existing graph routes. A failed re-probe preserves the last successful measurement.
 - Because this is a user-installed native UI plugin, enable **Settings → Labs → Custom plugin UI** in OpenClaw. That experimental setting is off by default. The first-run service and CLI still work when custom UI is disabled.
@@ -43,7 +43,7 @@ Configure these fields in OpenClaw → Settings → Plugins → ACCE Optimizer:
 | `decisionServiceToken` | unset | Secret bearer token for the bridge. Never send it over remote plain HTTP |
 | `allowExternalNetwork` | `false` | Explicitly allow cloud routes, subject to fresh trusted state and route governance |
 | `maxCloudCostUsd` | `0` | Per-request cloud cost ceiling; cloud routes stay blocked at zero |
-| `autoDiscoverOnStartup` | `true` | Run initial discovery only when inventory is empty |
+| `autoDiscoverOnStartup` | `true` | Run selective startup discovery for an empty inventory or pending telemetry |
 | `ollamaUrl` | `http://127.0.0.1:11434` | Explicit Ollama base URL reachable from the Gateway process |
 | `inventoryPath` | `~/.openclaw/acce-optimizer-data/inventory.json` | Private durable inventory path |
 | `similarityHistoryPath` | `~/.openclaw/acce-optimizer-data/task-history.json` | Private history of normalized task categories; no raw prompts |
