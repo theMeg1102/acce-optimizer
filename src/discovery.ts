@@ -35,6 +35,8 @@ export type DiscoveredModel = {
   firstSeenAt: string;
   lastSeenAt: string;
   telemetryStatus: "pending" | "captured";
+  /** Monotonic selection order for bounded pending assessments; not telemetry evidence. */
+  lastAssessmentOrder?: number;
   telemetry?: TelemetryEvidence;
   userAdded: boolean;
   lifecycle: "DISCOVERED" | "TELEMETRY_PENDING" | "TELEMETRY_CAPTURED" | "USER_ADDED";
@@ -103,6 +105,7 @@ export function upsertDiscoveredModel(
     firstSeenAt: previous?.firstSeenAt ?? observedAt,
     lastSeenAt: observedAt,
     telemetryStatus,
+    ...(previous?.lastAssessmentOrder !== undefined ? { lastAssessmentOrder: previous.lastAssessmentOrder } : {}),
     ...(previous?.telemetry ? { telemetry: previous.telemetry } : {}),
     userAdded,
     lifecycle,

@@ -23,6 +23,11 @@ function validateSnapshot(value: unknown): DiscoverySnapshot {
     if (model.telemetryStatus !== "pending" && model.telemetryStatus !== "captured") {
       throw new TypeError(`invalid telemetry state for discovery record: ${key}`);
     }
+    if (model.lastAssessmentOrder !== undefined &&
+        (typeof model.lastAssessmentOrder !== "number" ||
+         !Number.isSafeInteger(model.lastAssessmentOrder) || model.lastAssessmentOrder < 1)) {
+      throw new TypeError(`invalid assessment order for discovery record: ${key}`);
+    }
     if (typeof model.userAdded !== "boolean") {
       throw new TypeError(`invalid user-added state for discovery record: ${key}`);
     }

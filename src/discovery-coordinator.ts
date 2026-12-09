@@ -138,10 +138,23 @@ export async function refreshModelDiscovery(params: {
       (params.telemetryMode !== "pending" || model.telemetryStatus === "pending") &&
       (params.telemetryCandidate?.(model) ?? true),
     );
+    const rotate = params.telemetryMode === "pending" && limit !== undefined;
+    // Prefer never-attempted models, then the least recently attempted.
+    // Stable sorting preserves catalog order for legacy records with no history.
+    if (rotate) candidates.sort((a, b) =>
+      (a.lastAssessmentOrder ?? 0) - (b.lastAssessmentOrder ?? 0));
     const telemetryModels = limit === undefined ? candidates : candidates.slice(0, limit);
+    let order = Object.values(snapshot).reduce((max, model) =>
+      Math.max(max, model.lastAssessmentOrder ?? 0), 0);
     for (const [offset, model] of telemetryModels.entries()) {
       const index = offset + 1;
       const total = telemetryModels.length;
+      if (rotate) {
+        if (!Number.isSafeInteger(order + 1)) throw new RangeError("assessment order exhausted");
+        snapshot = { ...snapshot, [model.key]: { ...snapshot[model.key], lastAssessmentOrder: ++order } };
+        // Persist selection before inference, including interrupted or failed probes.
+        await params.store.save(snapshot);
+      }
       emit({
         type: "telemetry_started",
         modelKey: model.key,
