@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isOllamaTelemetryCandidate } from "./ollama-telemetry.js";
 import {
   createMemoryDiscoveryStore,
   refreshModelDiscovery,
@@ -227,4 +228,28 @@ describe("bounded selective assessment", () => {
       await expect(refreshModelDiscovery({ readers: [reader], store, maxTelemetryProbes: limit })).rejects.toThrow(RangeError);
     }
   });
+});
+
+ it("does not spend the startup budget on unsupported or cloud models", async () => {
+  const store = createMemoryDiscoveryStore();
+  const attempted: string[] = [];
+  const result = await refreshModelDiscovery({
+    readers: [{ source: "ollama", async listModels() { return [
+      { providerId: "ollama", modelId: "unknown", capabilities: [] },
+      { providerId: "ollama", modelId: "remote-cloud", capabilities: ["completion"] },
+      { providerId: "ollama", modelId: "ambiguous", capabilities: ["completion", "embedding"] },
+      { providerId: "ollama", modelId: "eligible", capabilities: ["completion"] },
+      { providerId: "ollama", modelId: "later", capabilities: ["embedding"] },
+    ]; } }], store, now: () => instant,
+    telemetryMode: "pending", maxTelemetryProbes: 1,
+    telemetryCandidate: isOllamaTelemetryCandidate,
+    async bootstrapTelemetry(model) {
+      attempted.push(model.modelId);
+      return { capturedAt: instant.toISOString(), measurementId: "eligible-probe", metrics: { latencyMs: 1 } };
+    },
+  });
+  expect(attempted).toEqual(["eligible"]);
+  expect(result.telemetryCaptured).toBe(1);
+  expect(result.telemetryPending).toBe(4);
+  expect(result.productionEligible).toBe(0);
 });

@@ -63,6 +63,7 @@ export async function refreshModelDiscovery(params: {
   bootstrapTelemetry?: TelemetryBootstrap;
   telemetryMode?: "pending" | "all";
   maxTelemetryProbes?: number;
+  telemetryCandidate?: (model: DiscoveredModel) => boolean;
   onProgress?: (event: DiscoveryProgressEvent) => void;
 }): Promise<DiscoveryRefreshResult> {
   const limit = params.maxTelemetryProbes;
@@ -134,7 +135,8 @@ export async function refreshModelDiscovery(params: {
     // latency evidence can update the adaptive graph. A failed re-probe leaves
     // previously captured evidence intact; it never downgrades it to pending.
     const candidates = Object.values(snapshot).filter((model) =>
-      params.telemetryMode !== "pending" || model.telemetryStatus === "pending",
+      (params.telemetryMode !== "pending" || model.telemetryStatus === "pending") &&
+      (params.telemetryCandidate?.(model) ?? true),
     );
     const telemetryModels = limit === undefined ? candidates : candidates.slice(0, limit);
     for (const [offset, model] of telemetryModels.entries()) {

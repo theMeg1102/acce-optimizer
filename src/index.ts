@@ -7,7 +7,7 @@ import { refreshModelDiscovery, type DiscoveryRefreshResult } from "./discovery-
 import { shouldRunInitialDiscovery } from "./autodiscovery-policy.js";
 import { contract } from "./contract.js";
 import { createOllamaCatalogReader } from "./ollama-catalog-reader.js";
-import { createOllamaTelemetryBootstrap } from "./ollama-telemetry.js";
+import { createOllamaTelemetryBootstrap, isOllamaTelemetryCandidate } from "./ollama-telemetry.js";
 import { createDecisionClient } from "./decision-client.js";
 import { deriveTaskProfile } from "./task-profile.js";
 import { createTaskHistoryStore } from "./task-history-store.js";
@@ -370,7 +370,7 @@ export default defineFeaturePlugin({
         readers: [createOllamaCatalogReader({ baseUrl: ollamaUrl })],
         store: createJsonFileDiscoveryStore(storePath),
         bootstrapTelemetry: createOllamaTelemetryBootstrap({ baseUrl: ollamaUrl, ...(initialAssessment ? { timeoutMs: 15000 } : {}) }),
-        ...(initialAssessment ? { telemetryMode: "pending" as const, maxTelemetryProbes: 1 } : {}),
+        ...(initialAssessment ? { telemetryMode: "pending" as const, maxTelemetryProbes: 1, telemetryCandidate: isOllamaTelemetryCandidate } : {}),
         onProgress(progress) {
           logProgress({ event: "acce.discovery.refresh.progress", ...progress });
         },

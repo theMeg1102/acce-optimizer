@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
+import type { DiscoveredModel } from "./discovery.js";
 import type { TelemetryBootstrap } from "./discovery-coordinator.js";
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
+
+/** Match the existing bootstrap eligibility rules before spending a bounded probe slot. */
+export function isOllamaTelemetryCandidate(model: DiscoveredModel): boolean {
+  return !model.modelId.toLowerCase().includes("cloud") &&
+    model.capabilities.includes("embedding") !== model.capabilities.includes("completion");
+}
 
 export function createOllamaTelemetryBootstrap(params: {
   baseUrl: string;
@@ -26,14 +33,8 @@ export function createOllamaTelemetryBootstrap(params: {
 
   return async (model) => {
     // Cloud-backed models require a separate, explicit remote-probe decision.
-    if (model.modelId.toLowerCase().includes("cloud")) return undefined;
-
-    const capabilities = model.capabilities;
-    const embedding = capabilities.includes("embedding");
-    const completion = capabilities.includes("completion");
-
-    // Do not guess the appropriate inference API when capabilities are unknown.
-    if (embedding === completion) return undefined;
+    if (!isOllamaTelemetryCandidate(model)) return undefined;
+    const embedding = model.capabilities.includes("embedding");
 
     const endpoint = new URL(embedding ? "api/embed" : "api/generate", root);
     const body = embedding

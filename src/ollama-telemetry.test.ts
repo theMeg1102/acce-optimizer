@@ -140,3 +140,19 @@ describe("Ollama initial telemetry", () => {
     await expect(bootstrap(model(["embedding"]))).rejects.toThrow(/embedding vector/);
   });
 });
+
+ it("aborts an outstanding inference at the explicit 15-second startup timeout", async () => {
+  vi.useFakeTimers();
+  try {
+    const bootstrap = createOllamaTelemetryBootstrap({
+      baseUrl: "http://localhost:11434", timeoutMs: 15000,
+      fetchImpl: async (_url, init) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      }),
+    });
+    const pending = bootstrap(model(["completion"]));
+    const assertion = expect(pending).rejects.toThrow("aborted");
+    await vi.advanceTimersByTimeAsync(15000);
+    await assertion;
+  } finally { vi.useRealTimers(); }
+});
