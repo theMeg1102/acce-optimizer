@@ -4,6 +4,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { defineFeaturePlugin } from "openclaw/plugin-sdk/feature-plugin";
 import { createJsonFileDiscoveryStore } from "./json-file-discovery-store.js";
 import { refreshModelDiscovery, type DiscoveryRefreshResult } from "./discovery-coordinator.js";
+import { createDiscoveryRefreshGate } from "./discovery-refresh-gate.js";
 import { shouldRunInitialDiscovery } from "./autodiscovery-policy.js";
 import { contract } from "./contract.js";
 import { createOllamaCatalogReader } from "./ollama-catalog-reader.js";
@@ -357,7 +358,8 @@ export default defineFeaturePlugin({
 
     const defaultStorePath = () =>
       resolveStorePath(config.inventoryPath ?? "~/.openclaw/acce-optimizer-data/inventory.json");
-    let activeRefresh: Promise<DiscoveryRefreshResult> | undefined;
+    const refreshGate = createDiscoveryRefreshGate<DiscoveryRefreshResult>();
+    let startupAssessmentStarted = false;
 
     const refreshDiscovery = async (
       ollamaUrl: string,
@@ -365,8 +367,8 @@ export default defineFeaturePlugin({
       logProgress: (event: unknown) => void = (event) => api.logger.info(JSON.stringify(event)),
       initialAssessment = false,
     ): Promise<DiscoveryRefreshResult> => {
-      if (activeRefresh) return activeRefresh;
-      const operation = refreshModelDiscovery({
+      return refreshGate.run(JSON.stringify([ollamaUrl, storePath, initialAssessment]), async () => {
+      const result = await refreshModelDiscovery({
         readers: [createOllamaCatalogReader({ baseUrl: ollamaUrl })],
         store: createJsonFileDiscoveryStore(storePath),
         bootstrapTelemetry: createOllamaTelemetryBootstrap({ baseUrl: ollamaUrl, ...(initialAssessment ? { timeoutMs: 15000 } : {}) }),
@@ -375,14 +377,9 @@ export default defineFeaturePlugin({
           logProgress({ event: "acce.discovery.refresh.progress", ...progress });
         },
       });
-      activeRefresh = operation;
-      try {
-        const result = await operation;
-        await syncDiscoveryEvidence(result.snapshot);
-        return result;
-      } finally {
-        if (activeRefresh === operation) activeRefresh = undefined;
-      }
+      await syncDiscoveryEvidence(result.snapshot);
+      return result;
+      });
     };
 
     // Services own background work only in full Gateway runtime mode.
@@ -408,7 +405,8 @@ export default defineFeaturePlugin({
     api.registerService({
       id: "acce-optimizer-autodiscovery",
       start() {
-        if (!isEnabled(config) || config.autoDiscoverOnStartup === false) return;
+        if (!isEnabled(config) || config.autoDiscoverOnStartup === false || startupAssessmentStarted) return;
+        startupAssessmentStarted = true;
         void (async () => {
           const storePath = defaultStorePath();
           const existing = await createJsonFileDiscoveryStore(storePath).load();
